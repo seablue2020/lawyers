@@ -1,40 +1,46 @@
 import { useMemo, useState } from 'react'
-import { needs } from '../data/mockData'
-
-const categories = ['全部', ...new Set(needs.map((item) => item.category))]
+import PageHeader from '../components/ui/PageHeader'
+import { useServiceData } from '../hooks/useServiceData'
+import { getClueReports } from '../services/platformService'
 
 function NeedsPage() {
   const [keyword, setKeyword] = useState('')
   const [category, setCategory] = useState('全部')
+  const { data: clueReports, loading } = useServiceData(getClueReports, [])
+
+  const categories = useMemo(
+    () => ['全部', ...new Set(clueReports.map((item) => item.category))],
+    [clueReports],
+  )
 
   const filteredNeeds = useMemo(() => {
-    return needs.filter((item) => {
+    return clueReports.filter((item) => {
       const hitCategory = category === '全部' || item.category === category
       const query = keyword.trim().toLowerCase()
       const hitKeyword = !query || `${item.title}${item.description}${item.owner}`.toLowerCase().includes(query)
       return hitCategory && hitKeyword
     })
-  }, [category, keyword])
+  }, [category, keyword, clueReports])
 
   return (
-    <main>
-      <section className="page-head">
-        <h1>需求榜单</h1>
-        <p>支持按领域筛选和关键词检索，帮助团队快速识别可切入项目。</p>
-      </section>
+    <>
+      <PageHeader
+        title="线索收集与归集"
+        description="统一承接农民工填报、12345 诉求和部门共享数据，形成可追踪线索池。"
+      />
 
       <section className="filters">
         <label>
           关键词
           <input
             type="search"
-            placeholder="输入需求标题/描述/主管单位"
+            placeholder="输入线索标题/描述/主管单位"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
           />
         </label>
         <label>
-          领域分类
+          线索来源
           <select value={category} onChange={(event) => setCategory(event.target.value)}>
             {categories.map((item) => (
               <option key={item} value={item}>
@@ -46,10 +52,15 @@ function NeedsPage() {
       </section>
 
       <section className="needs-list">
-        {filteredNeeds.length === 0 ? (
+        {loading ? (
+          <article className="empty-state">
+            <h2>线索加载中</h2>
+            <p>正在获取最新线索数据...</p>
+          </article>
+        ) : filteredNeeds.length === 0 ? (
           <article className="empty-state">
             <h2>暂无匹配结果</h2>
-            <p>请尝试更换关键词或重置分类筛选。</p>
+            <p>请尝试更换关键词或来源分类。</p>
           </article>
         ) : (
           filteredNeeds.map((item) => (
@@ -60,14 +71,14 @@ function NeedsPage() {
                 <p>{item.description}</p>
               </div>
               <div className="need-meta">
-                <span>紧急度：{item.urgency}</span>
-                <span>主管单位：{item.owner}</span>
+                <span>风险等级：{item.urgency}</span>
+                <span>责任条线：{item.owner}</span>
               </div>
             </article>
           ))
         )}
       </section>
-    </main>
+    </>
   )
 }
 
